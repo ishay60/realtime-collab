@@ -1,0 +1,99 @@
+// Prisma schema for realtime-collab
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String               @id @default(cuid())
+  email       String               @unique
+  name        String?
+  avatar      String?
+  color       String?
+  documents   DocumentPermission[]
+  comments    Comment[]
+  ownedDocs   Document[]           @relation("DocumentOwner")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([email])
+}
+
+model Document {
+  id          String               @id @default(cuid())
+  title       String               @default("Untitled")
+  icon        String?
+  content     Bytes?               // Yjs document state
+  parentId    String?
+  parent      Document?            @relation("DocumentTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Document[]           @relation("DocumentTree")
+  ownerId     String?
+  owner       User?                @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  permissions DocumentPermission[]
+  versions    DocumentVersion[]
+  comments    Comment[]
+  isPublic    Boolean              @default(false)
+  isArchived  Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([parentId])
+  @@index([ownerId])
+  @@index([isArchived])
+}
+
+model DocumentPermission {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @default(VIEWER)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([documentId, userId])
+  @@index([userId])
+}
+
+enum Role {
+  VIEWER
+  EDITOR
+  ADMIN
+}
+
+model DocumentVersion {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  snapshot   Bytes    // Yjs state vector snapshot
+  title      String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+
+  @@index([documentId])
+  @@index([createdAt])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content    String
+  blockId    String?  // Reference to block being commented on
+  parentId   String?  // For threaded comments
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([documentId])
+  @@index([userId])
+  @@index([blockId])
+}
