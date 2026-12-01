@@ -85,8 +85,8 @@ export function useYjsProvider(documentId: string): YjsProviderState {
     });
 
     // Setup WebSocket provider
-    const wsUrl = `${WS_URL}/ws/${documentId}`;
-    const provider = new WebsocketProvider(wsUrl, documentId, ydoc, {
+    // y-websocket appends `/${documentId}` itself
+    const provider = new WebsocketProvider(`${WS_URL}/ws`, documentId, ydoc, {
       connect: true,
       params: {},
       WebSocketPolyfill: undefined,

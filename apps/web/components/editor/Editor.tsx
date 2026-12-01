@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -92,34 +92,6 @@ export function Editor({ documentId, provider, ydoc, awareness }: EditorProps) {
     },
     autofocus: 'end',
   });
-
-  // Update cursor position in awareness
-  useEffect(() => {
-    if (!editor || !awareness) return;
-
-    const updateCursor = () => {
-      const { selection } = editor.state;
-      const localState = awareness.getLocalState();
-
-      if (localState) {
-        awareness.setLocalState({
-          ...localState,
-          cursor: {
-            anchor: selection.anchor,
-            head: selection.head,
-          },
-        });
-      }
-    };
-
-    editor.on('selectionUpdate', updateCursor);
-    editor.on('transaction', updateCursor);
-
-    return () => {
-      editor.off('selectionUpdate', updateCursor);
-      editor.off('transaction', updateCursor);
-    };
-  }, [editor, awareness]);
 
   // Handle slash command selection
   const onSelectCommand = useCallback(
