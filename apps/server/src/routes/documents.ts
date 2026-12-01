@@ -293,7 +293,7 @@ export async function registerDocumentRoutes(fastify: FastifyInstance): Promise<
             error: 'Cannot move document into itself or its descendants',
           });
         }
-        const parent = await prisma.document.findUnique({
+        const parent: { parentId: string | null } | null = await prisma.document.findUnique({
           where: { id: currentId },
           select: { parentId: true },
         });

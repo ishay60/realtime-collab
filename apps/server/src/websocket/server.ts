@@ -135,20 +135,17 @@ function handleMessage(
   const messageType = decoding.readVarUint(decoder);
 
   switch (messageType) {
-    case messageSync:
+    case messageSync: {
       const encoder = encoding.createEncoder();
       encoding.writeVarUint(encoder, messageSync);
-      const syncMessageType = syncProtocol.readSyncMessage(
-        decoder,
-        encoder,
-        room.doc,
-        conn
-      );
+      syncProtocol.readSyncMessage(decoder, encoder, room.doc, conn);
 
-      if (syncMessageType !== -1 && encoding.length(encoder) > 1) {
+      // Only reply when readSyncMessage wrote something after the type byte
+      if (encoding.length(encoder) > 1) {
         conn.send(encoding.toUint8Array(encoder));
       }
       break;
+    }
 
     case messageAwareness:
       awarenessProtocol.applyAwarenessUpdate(
@@ -202,7 +199,9 @@ function handleClose(
  * Setup WebSocket server for document collaboration
  */
 export async function setupWebSocketServer(fastify: FastifyInstance): Promise<void> {
-  fastify.get('/ws/:documentId', { websocket: true }, async (socket, request) => {
+  fastify.get('/ws/:documentId', { websocket: true }, async (connection, request) => {
+    // @fastify/websocket v8 passes a stream wrapper; the ws socket is on .socket
+    const socket: WebSocket = connection.socket;
     const { documentId } = request.params as { documentId: string };
 
     try {

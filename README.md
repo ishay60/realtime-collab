@@ -24,6 +24,12 @@ A Notion-like real-time collaborative document editor with CRDT-based conflict r
 - Version history with snapshots
 - RESTful API for document management
 
+## Status
+
+CI checks on every pull request: install, lint, unit tests (shared, web, server against PostgreSQL and Redis), production build, starting the compiled server and calling `/health`, and building both Docker images.
+
+Not covered yet: there are no end-to-end tests of the editor or of two clients collaborating, so the collaboration features above are not verified automatically.
+
 ## Tech Stack
 
 ### Frontend
@@ -46,13 +52,13 @@ A Notion-like real-time collaborative document editor with CRDT-based conflict r
 - Node.js 20+
 - PostgreSQL 16+
 - Redis 7+
-- npm or yarn
+- npm (the repo uses npm workspaces)
 
 ### Installation
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/realtime-collab.git
+git clone https://github.com/ishay60/realtime-collab.git
 cd realtime-collab
 ```
 

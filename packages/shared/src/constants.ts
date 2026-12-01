@@ -1,4 +1,4 @@
-import type { SlashCommandItem } from './types';
+import type { SlashCommandItem } from './types.js';
 
 // WebSocket configuration
 export const WS_CONFIG = {

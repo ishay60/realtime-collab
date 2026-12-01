@@ -106,11 +106,107 @@ jobs:
       - name: Build packages
         run: npm run build
 
-  docker:
-    name: Docker Build
+  smoke:
+    name: Start server
     runs-on: ubuntu-latest
     needs: [build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: realtime_collab_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/realtime_collab_test
+      REDIS_URL: redis://localhost:6379
+      PORT: 3001
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared and server
+        run: |
+          npm run build -w @realtime-collab/shared
+          npm run build -w @realtime-collab/server
+
+      - name: Push database schema
+        run: npm run db:push -w @realtime-collab/server
+
+      - name: Start the compiled server and call it
+        env:
+          NODE_ENV: production
+        run: |
+          npm run start -w @realtime-collab/server > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/health; then
+              echo
+              echo "health check passed"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "server did not answer on /health"
+          cat server.log
+          exit 1
+
+  docker:
+    name: Docker Build and Run
+    runs-on: ubuntu-latest
+    needs: [build]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: realtime_collab_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -121,17 +217,51 @@ jobs:
       - name: Build server image
         uses: docker/build-push-action@v5
         with:
-          context: ./apps/server
+          context: .
+          file: apps/server/Dockerfile
           push: false
+          load: true
           tags: realtime-collab-server:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
 
       - name: Build web image
         uses: docker/build-push-action@v5
         with:
-          context: ./apps/web
+          context: .
+          file: apps/web/Dockerfile
           push: false
+          load: true
           tags: realtime-collab-web:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Run both containers and call them
+        run: |
+          docker run -d --name server --network host \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/realtime_collab_test \
+            -e REDIS_URL=redis://localhost:6379 \
+            -e PORT=3001 \
+            realtime-collab-server:latest
+          docker run -d --name web --network host realtime-collab-web:latest
+
+          wait_for() {
+            for i in $(seq 1 45); do
+              if curl -fsS -o /dev/null "$1"; then
+                echo "$1 answered"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "$1 did not answer"
+            return 1
+          }
+
+          ok=0
+          wait_for http://localhost:3001/health || ok=1
+          wait_for http://localhost:3000/ || ok=1
+          if [ "$ok" -ne 0 ]; then
+            echo "--- server logs"; docker logs server || true
+            echo "--- web logs"; docker logs web || true
+          fi
+          exit "$ok"
