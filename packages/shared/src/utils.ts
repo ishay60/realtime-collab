@@ -144,7 +144,7 @@ export async function retry<T>(
  * Check if running in browser environment
  */
 export function isBrowser(): boolean {
-  return typeof window !== 'undefined';
+  return typeof (globalThis as { window?: unknown }).window !== 'undefined';
 }
 
 /**

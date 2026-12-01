@@ -1,8 +1,9 @@
 name: Deploy
 
+# Publishes images to GHCR. Runs for version tags or when started by hand,
+# not on every push to main.
 on:
   push:
-    branches: [main]
     tags:
       - 'v*'
   workflow_dispatch:
@@ -48,7 +49,8 @@ jobs:
       - name: Build and push server image
         uses: docker/build-push-action@v5
         with:
-          context: ./apps/server
+          context: .
+          file: apps/server/Dockerfile
           push: true
           tags: ${{ steps.meta-server.outputs.tags }}
           labels: ${{ steps.meta-server.outputs.labels }}
@@ -70,7 +72,8 @@ jobs:
       - name: Build and push web image
         uses: docker/build-push-action@v5
         with:
-          context: ./apps/web
+          context: .
+          file: apps/web/Dockerfile
           push: true
           tags: ${{ steps.meta-web.outputs.tags }}
           labels: ${{ steps.meta-web.outputs.labels }}
@@ -93,6 +96,6 @@ jobs:
       - name: Deploy notification
         run: |
           echo "Deploying to production..."
-          echo "Image tags: ${{ needs.build-and-push.outputs.tags }}"
+          echo "Ref: ${{ github.ref_name }} (${{ github.sha }})"
           # Add your deployment commands here
           # e.g., kubectl apply, docker-compose pull && docker-compose up -d, etc.
